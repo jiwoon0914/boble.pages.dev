@@ -3,6 +3,8 @@
   "name": "boble",
   "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
+  // 대시보드에서 넣은 변수(ADMIN_KEY 등)를 배포 때 지우지 않는다.
+  "keep_vars": true,
   "build": { "command": "npm run build", "watch_dir": "src" },
   "assets": {
     "directory": "./dist",
