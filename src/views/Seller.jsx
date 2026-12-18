@@ -4,6 +4,7 @@ import { CAT_SHAPE, COLORS, KINDS, SELL_SIZES, won, fmtDate } from '../data.js';
 import { imgSrc } from '../backend.js';
 import { Icon } from '../components/Art.jsx';
 import { Empty } from './Shop.jsx';
+import Market from './Market.jsx';
 
 const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 const num = (v) => parseInt(String(v || '').replace(/[^0-9]/g, ''), 10) || 0;
@@ -33,14 +34,17 @@ function PhotoField({ file, setFile }) {
 }
 
 function errMsg(x) {
-  if (x?.code === 'unauthorized') return '판매자 비밀번호가 맞지 않아요. 마이 → 판매자 센터에서 다시 입력해 주세요.';
+  if (x?.code === 'unauthorized') return '로그인이 풀렸어요. 판매자 센터에서 다시 로그인해 주세요.';
+  if (x?.code === 'not_active') return '승인된 판매자만 상품을 올릴 수 있어요.';
+  if (x?.code === 'forbidden') return '권한이 없어요.';
+  if (x?.code === 'offline') return '인터넷 연결을 확인해 주세요.';
   if (x?.code === 'too_large') return '사진이 너무 커요. 다른 사진을 골라 주세요.';
   if (x?.code === 'quota_exceeded') return '저장 공간이 가득 찼어요. 예전 상품이나 글을 지워 주세요.';
   if (x?.code === 'unsupported_type') return String(x.message || '올릴 수 없는 파일이에요.');
   return '올리지 못했어요. 잠시 뒤 다시 해 주세요.';
 }
 
-function ProductForm({ onDone }) {
+export function ProductForm({ onDone }) {
   const { backend, toast } = useApp();
   const [f, setF] = useState({ name: '', cat: '상의', orig: '', price: '', desc: '' });
   const [colors, setColors] = useState([]);
@@ -92,7 +96,7 @@ function ProductForm({ onDone }) {
   );
 }
 
-function PostForm({ onDone }) {
+export function PostForm({ onDone }) {
   const { backend, toast } = useApp();
   const [kind, setKind] = useState('공지');
   const [title, setTitle] = useState('');
@@ -167,36 +171,8 @@ function Mine() {
 
 const STABS = ['상품 올리기', '글 쓰기', '내 상품·글'];
 
-// Cloudflare 사이트: 판매자 비밀번호를 확인한 뒤에만 올리기 화면을 보여 준다.
-function SellerLogin({ onDone }) {
-  const { backend, toast } = useApp();
-  const [key, setKey] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!key.trim() || busy) return;
-    setBusy(true); setErr('');
-    try {
-      if (await backend.login(key.trim())) { toast('판매자로 들어왔어요'); onDone(); }
-      else setErr('비밀번호가 맞지 않아요.');
-    } catch { setErr('연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
-    setBusy(false);
-  };
-  return (
-    <form className="form" style={{ padding: '24px 16px' }} noValidate onSubmit={submit}>
-      <b style={{ fontSize: 18 }}>판매자 비밀번호</b>
-      <span className="meta">상품과 글은 판매자만 올릴 수 있어요. Cloudflare에 정해 둔 비밀번호를 넣어 주세요.</span>
-      <label htmlFor="seller_key">비밀번호<input id="seller_key" type="password" autoComplete="current-password" value={key} onChange={(e) => setKey(e.target.value)} /></label>
-      <p className="meta" role="alert" style={{ color: 'var(--sale)', margin: 0 }}>{err}</p>
-      <button className="cta" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '들어가기'}</button>
-    </form>
-  );
-}
-
 export default function Seller() {
-  const { S, set, backend, go } = useApp();
-  const [, bump] = useState(0);
+  const { S, set, backend } = useApp();
   if (!backend || !backend.canSell) {
     return (
       <Empty title="판매자만 쓸 수 있어요">
@@ -204,14 +180,8 @@ export default function Seller() {
       </Empty>
     );
   }
-  if (backend.kind === 'cloud' && !backend.sellReady) {
-    return <Empty title="판매자 비밀번호가 아직 없어요">Cloudflare의 이 사이트 설정에서 ADMIN_KEY 비밀번호를 만들면 상품과 글을 올릴 수 있어요.</Empty>;
-  }
-  if (backend.kind === 'cloud' && !backend.hasKey()) return <SellerLogin onDone={() => bump((n) => n + 1)} />;
+  if (backend.kind === 'cloud') return <Market />; // 입점형 쇼핑몰 (판매자 계정·주문·정산)
   const done = () => set({ stab: 2 });
-  const logout = backend.kind === 'cloud'
-    ? <button type="button" className="meta" onClick={() => { backend.logout(); go('my'); }} style={{ minHeight: 44, padding: '0 16px', textDecoration: 'underline' }}>판매자 로그아웃</button>
-    : null;
   return (
     <>
       <div className="tabs" style={{ borderBottom: '1px solid var(--line)' }}>
@@ -220,7 +190,6 @@ export default function Seller() {
       {S.stab === 0 && <ProductForm onDone={done} />}
       {S.stab === 1 && <PostForm onDone={done} />}
       {S.stab === 2 && <Mine />}
-      {logout}
     </>
   );
 }

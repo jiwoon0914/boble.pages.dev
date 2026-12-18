@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../AppContext.js';
 import { CATS, COLORS, LOOKS, SHAPES, SIZES, won, off, fmtDate } from '../data.js';
-import { imgSrc } from '../backend.js';
+import { imgSrc, myOrders } from '../backend.js';
 import { Garment, Icon, Pic } from '../components/Art.jsx';
 import { Grid, HeartButton } from '../components/ProductCard.jsx';
 
@@ -84,8 +84,20 @@ export function Home() {
           </button>
         ))}
       </div>
-      <p className="sample">상품과 가격은 예시예요.</p>
+      <p className="sample">기본 상품 12개와 가격은 예시예요.</p>
+      <Notice />
     </>
+  );
+}
+
+// 통신판매중개자 안내 (입점 판매자 상품이 있는 오픈마켓이라 꼭 보여 준다)
+export function Notice() {
+  const { backend } = useApp();
+  if (backend?.kind !== 'cloud') return null;
+  return (
+    <p className="sample" style={{ textAlign: 'left', padding: '0 16px 24px', lineHeight: 1.6 }}>
+      보블은 통신판매중개자로서 입점 판매자 상품 거래의 당사자가 아니에요. 입점 판매자가 올린 상품의 정보와 거래(배송·교환·환불)에 대한 책임은 각 판매자에게 있어요.
+    </p>
   );
 }
 
@@ -146,7 +158,9 @@ export function Product() {
         </div>
       )}
       <div className="info">
-        <span className="br">보블 스탠다드 ›</span>
+        {p.sellerId
+          ? <button className="br" onClick={() => nav('shop', { shopId: p.sellerId })} style={{ textAlign: 'left', minHeight: 32 }}>{p.shop} 가게 보기 ›</button>
+          : <span className="br">보블 스탠다드</span>}
         <h1>{p.name}</h1>
         <span className="meta">{p.rv ? `★ ${p.star} · 리뷰 ${p.rv.toLocaleString()}개` : '새로 올라온 상품'}</span>
         <s>{won(p.orig)}</s>
@@ -157,7 +171,8 @@ export function Product() {
         <button onClick={() => toast('10% 쿠폰을 받았어요')}>쿠폰 받기</button>
       </div>
       <div className="rows">
-        <span><b>배송</b>무료배송 · 오후 2시 전 주문 시 당일 발송</span>
+        {p.sellerId && <span><b>판매</b>{p.shop} (입점 판매자가 직접 보내 드려요)</span>}
+        <span><b>배송</b>{p.sellerId ? '무료배송' : '무료배송 · 오후 2시 전 주문 시 당일 발송'}</span>
         <span><b>적립</b>최대 {won(Math.round(p.price * 0.01))}</span>
       </div>
       <div className="opt">
@@ -171,7 +186,7 @@ export function Product() {
         </div>
       </div>
       {p.desc && <p style={{ padding: '0 16px', margin: '20px 0 0', whiteSpace: 'pre-line', fontSize: 15 }}>{p.desc}</p>}
-      <div className="rv"><b>★★★★★</b><span>키 178 · L 구매 · 딱 맞아요</span>가볍고 핏이 예뻐요. 사진이랑 색감도 같아요.</div>
+      {!p.sellerId && p.rv > 0 && <div className="rv"><b>★★★★★</b><span>키 178 · L 구매 · 딱 맞아요</span>가볍고 핏이 예뻐요. 사진이랑 색감도 같아요.</div>}
       <div className="sec"><h2>이 옷과 어울리는 아이템</h2><Grid list={match} /></div>
       <div className="buy">
         <HeartButton p={p} label="찜하기" />
@@ -212,7 +227,7 @@ export function Likes() {
 }
 
 export function My() {
-  const { S, go, cartCount, backend, resetData, toast } = useApp();
+  const { S, go, nav, cartCount, backend, resetData, toast } = useApp();
   return (
     <>
       <div className="me">
@@ -220,14 +235,19 @@ export function My() {
         <div><b style={{ fontSize: 18 }}>보블 회원님</b><div className="meta">로그인하면 쿠폰과 적립금을 받을 수 있어요</div></div>
       </div>
       {backend?.canSell && (
-        <button className="cta" onClick={() => go('seller')} style={{ margin: '0 16px 16px', width: 'calc(100% - 32px)' }}>판매자 센터 · 상품과 글 올리기</button>
+        <button className="cta" onClick={() => go('seller')} style={{ margin: '0 16px 16px', width: 'calc(100% - 32px)' }}>
+          {backend.kind === 'cloud' ? '판매자 센터 · 입점 신청' : '판매자 센터 · 상품과 글 올리기'}
+        </button>
       )}
       <div className="menu">
+        {backend?.kind === 'cloud' && <button onClick={() => nav('orders')}>주문 내역 <span className="meta">{myOrders().length}건 ›</span></button>}
         <button onClick={() => go('likes')}>찜한 상품 <span className="meta">{S.likes.length}개 ›</span></button>
         <button onClick={() => go('cart')}>장바구니 <span className="meta">{cartCount}개 ›</span></button>
         <button onClick={() => toast('10% 쿠폰을 받았어요')}>쿠폰함 <span className="meta">›</span></button>
         <button onClick={resetData}>앱 데이터 초기화 <span className="meta">›</span></button>
       </div>
+      <div style={{ height: 20 }} />
+      <Notice />
     </>
   );
 }
@@ -246,6 +266,86 @@ export function Post() {
         <p style={{ margin: '10px 0 0', whiteSpace: 'pre-line', fontSize: 16, lineHeight: 1.7 }}>{p.body}</p>
       </div>
     </>
+  );
+}
+
+// 입점 판매자 가게: 그 가게 상품만 모아 보기
+export function ShopPage() {
+  const { S, all, backend } = useApp();
+  const [info, setInfo] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (backend?.kind === 'cloud') backend.get('shops').then((l) => alive && setInfo(l.find((x) => x.id === S.shopId) || null), () => {});
+    return () => { alive = false; };
+  }, [backend, S.shopId]);
+  const list = all.filter((p) => p.sellerId && p.sellerId === S.shopId);
+  const name = info?.shop || list[0]?.shop || '가게';
+  return (
+    <>
+      <div className="me" style={{ alignItems: 'flex-start' }}>
+        <i style={{ fontWeight: 900, fontSize: 22, fontStyle: 'normal' }}>{name.slice(0, 1)}</i>
+        <div><b style={{ fontSize: 19 }}>{name}</b><div className="meta" style={{ fontSize: 14 }}>{info?.intro || '보블 입점 판매자'}</div></div>
+      </div>
+      <div className="sec" style={{ marginTop: 4 }}>
+        <h2>상품<small>{list.length}개</small></h2>
+        {list.length ? <Grid list={list} /> : <Empty>지금 파는 상품이 없어요</Empty>}
+      </div>
+      <div style={{ height: 24 }} />
+      <Notice />
+    </>
+  );
+}
+
+const ST = { new: '주문 접수', shipped: '배송 중', done: '구매확정', cancel: '취소' };
+
+function MyOrder({ o }) {
+  const { backend, toast } = useApp();
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(false);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    backend.getOrder(o).then((x) => alive && setD(x), () => alive && setErr(true));
+    return () => { alive = false; };
+  }, [backend, o, n]);
+  const confirm = async () => {
+    try { await backend.confirmOrder(o); toast('구매확정했어요'); setN((x) => x + 1); } catch { toast('잠시 뒤 다시 해 주세요'); }
+  };
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        <b>{fmtDate(o.createdAt)} 주문</b><span className="meta">{o.no}</span>
+      </div>
+      {!d ? <span className="meta">{err ? '주문을 불러오지 못했어요' : '불러오는 중…'}</span> : (
+        <>
+          {d.lines.map((l) => (
+            <div key={l.id} className="ship">
+              <span><b>{ST[l.status]}</b>{l.name} · {l.color}/{l.size} · {l.qty}개</span>
+              <span className="meta" style={{ paddingLeft: 0 }}>{l.shop} · {won(l.price * l.qty)}{l.tracking ? ` · ${l.courier} ${l.tracking}` : ''}</span>
+            </div>
+          ))}
+          <span className="meta" style={{ display: 'block', marginTop: 6 }}>합계 {won(d.total)} · {d.pay}</span>
+          {d.lines.some((l) => l.status === 'shipped') && (
+            <div className="acts"><button className="ghost sm" onClick={confirm}>잘 받았어요 (구매확정)</button></div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// 이 기기에서 한 주문 목록
+export function Orders() {
+  const { backend, go } = useApp();
+  const list = myOrders();
+  if (backend?.kind !== 'cloud' || !list.length) {
+    return <Empty title="주문 내역이 없어요">이 기기에서 주문하면 여기서 배송 상황을 볼 수 있어요<button className="cta" onClick={() => go('home')}>쇼핑하러 가기</button></Empty>;
+  }
+  return (
+    <div style={{ padding: '8px 16px 24px' }}>
+      {list.map((o) => <MyOrder key={o.id} o={o} />)}
+      <p className="meta">주문 내역은 주문한 이 기기에만 남아 있어요.</p>
+    </div>
   );
 }
 

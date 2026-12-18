@@ -1,5 +1,5 @@
 // 판매자 센터용 저장소.
-// - Cloudflare 사이트(/api 서버가 있는 곳): 모든 손님이 같은 상품·글을 본다. 올리기는 판매자 비밀번호 필요.
+// - Cloudflare 사이트(/api 서버가 있는 곳): 입점형 쇼핑몰. 판매자 계정·주문·정산까지 서버에 저장한다.
 // - Claude 아티팩트 안: 공유 DB/파일 저장소(window.claude)를 쓴다.
 // - 그 밖(GitHub Pages, 설치된 앱 등): 이 기기의 localStorage에 저장한다.
 
@@ -88,21 +88,50 @@ function localBackend() {
   };
 }
 
-const KEY = 'boble-seller-key';
-const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+// 로그인 정보: 관리자 {role:'admin', key} 또는 판매자 {role:'seller', token}
+const SESSION = 'boble-session';
+function readSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION) || 'null');
+    if (s) return s;
+    const old = localStorage.getItem('boble-seller-key'); // 예전 버전의 관리자 비밀번호
+    return old ? { role: 'admin', key: old } : null;
+  } catch { return null; }
+}
+function writeSession(s) {
+  try {
+    localStorage.removeItem('boble-seller-key');
+    if (s) localStorage.setItem(SESSION, JSON.stringify(s)); else localStorage.removeItem(SESSION);
+  } catch { /* 무시 */ }
+}
 
-function cloudBackend(sellReady) {
+// 주문한 기기에 남겨 두는 내 주문 목록 (주문 조회 열쇠 포함)
+const ORDERS = 'boble-orders';
+export function myOrders() {
+  try { return JSON.parse(localStorage.getItem(ORDERS) || '[]'); } catch { return []; }
+}
+function saveOrder(o) {
+  try { localStorage.setItem(ORDERS, JSON.stringify([o, ...myOrders()].slice(0, 50))); } catch { /* 무시 */ }
+}
+
+function cloudBackend(health) {
   const listeners = {};
   const fail = (code) => Object.assign(new Error(code), { code });
-  const call = async (path, opts = {}) => {
-    const r = await fetch('/api/' + path, { ...opts, headers: { ...(opts.headers || {}), 'x-boble-key': getKey() } });
-    if (r.status === 401) throw fail('unauthorized');
-    if (r.status === 409) throw fail('quota_exceeded');
-    if (r.status === 413) throw fail('too_large');
-    if (r.status === 415) throw fail('unsupported_type');
-    if (!r.ok) throw fail('server_error');
-    return r.json();
+  const headers = () => {
+    const s = readSession();
+    if (s?.role === 'admin') return { 'x-boble-key': s.key };
+    if (s?.role === 'seller') return { authorization: 'Bearer ' + s.token };
+    return {};
   };
+  const call = async (path, opts = {}) => {
+    let r;
+    try { r = await fetch('/api/' + path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } }); }
+    catch { throw fail('offline'); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw fail(data.error || (r.status === 401 ? 'unauthorized' : 'server_error'));
+    return data;
+  };
+  const send = (method, path, body) => call(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   const refresh = async (path) => {
     try {
       const list = await call(path);
@@ -112,33 +141,53 @@ function cloudBackend(sellReady) {
   return {
     kind: 'cloud',
     canSell: true,
-    sellReady,
-    needsKey: true,
-    hasKey: () => !!getKey(),
-    async login(key) {
-      try { localStorage.setItem(KEY, key); } catch { /* 무시 */ }
+    sellReady: !!health.sell,
+    market: !!health.market,
+    session: () => readSession(),
+    get: (path) => call(path),
+    send,
+    async loginAdmin(key) {
+      writeSession({ role: 'admin', key });
       try { await call('auth'); return true; }
-      catch (e) { try { localStorage.removeItem(KEY); } catch { /* 무시 */ } if (e.code === 'unauthorized') return false; throw e; }
+      catch (e) { writeSession(null); if (e.code === 'unauthorized') return false; throw e; }
     },
-    logout() { try { localStorage.removeItem(KEY); } catch { /* 무시 */ } },
+    async loginSeller(login, pw) {
+      const r = await send('POST', 'login', { login, pw });
+      writeSession({ role: 'seller', token: r.token });
+      return r.seller;
+    },
+    apply: (form) => send('POST', 'apply', form),
+    async logout() {
+      if (readSession()?.role === 'seller') await send('POST', 'logout').catch(() => {});
+      writeSession(null);
+    },
+    forget: () => writeSession(null),
     subscribe(path, cb) {
       (listeners[path] ||= []).push(cb);
       refresh(path);
       return () => { listeners[path] = listeners[path].filter((x) => x !== cb); };
     },
+    refresh,
     async add(path, data, file) {
       let img = '';
       if (file) {
         const blob = await resize(file, 1200, true);
         img = (await call('img', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob })).url;
       }
-      await call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data, img }) });
+      await send('POST', path, { ...data, img });
       await refresh(path);
     },
     async remove(path, item) {
       await call(`${path}/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
       await refresh(path);
     },
+    async order(payload) {
+      const o = await send('POST', 'orders', payload);
+      saveOrder({ id: o.id, no: o.no, key: o.key, total: o.total, createdAt: o.createdAt });
+      return o;
+    },
+    getOrder: (o) => call(`orders/${encodeURIComponent(o.id)}?k=${encodeURIComponent(o.key)}`),
+    confirmOrder: (o) => call(`orders/${encodeURIComponent(o.id)}/confirm?k=${encodeURIComponent(o.key)}`, { method: 'POST' }),
   };
 }
 
@@ -154,7 +203,7 @@ async function probeCloud() {
 
 export async function connectBackend() {
   const cloud = await probeCloud();
-  if (cloud) return cloudBackend(!!cloud.sell);
+  if (cloud) return cloudBackend(cloud);
   const load = window.claude?.use ? (k) => window.claude.use(k) : null;
   if (load) {
     let DB = null, ASSETS = null;

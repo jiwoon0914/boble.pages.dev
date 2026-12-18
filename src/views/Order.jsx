@@ -4,6 +4,14 @@ import { PAYS, won } from '../data.js';
 import { Icon, Pic } from '../components/Art.jsx';
 import { Empty } from './Shop.jsx';
 
+const ORDER_ERR = {
+  sold_out: '판매가 끝난 상품이 있어요. 장바구니에서 빼고 다시 주문해 주세요.',
+  invalid_item: '고를 수 없는 색상·사이즈가 있어요. 장바구니를 확인해 주세요.',
+  invalid_buyer: '받는 분, 연락처, 배송지를 정확히 입력해 주세요.',
+  too_many: '주문이 너무 많아요. 잠시 뒤 다시 해 주세요.',
+  offline: '인터넷 연결을 확인해 주세요.',
+};
+
 function useTotals() {
   const { S, byId } = useApp();
   const sel = S.cart.filter((c) => c.on && byId(c.id));
@@ -75,17 +83,22 @@ export function Cart() {
 }
 
 export function Checkout() {
-  const { S, set, byId, placeOrder } = useApp();
+  const { S, set, byId, placeOrder, backend } = useApp();
   const t = useTotals();
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const refs = { nm: useRef(null), ph: useRef(null), ad: useRef(null) };
   const field = (id) => ({ id, name: id, ref: refs[id], value: S.form[id] || '', onChange: (e) => set({ form: { ...S.form, [id]: e.target.value } }) });
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     const miss = ['nm', 'ph', 'ad'].filter((k) => !(S.form[k] || '').trim());
     if (miss.length) { setErr('받는 분, 연락처, 배송지를 모두 입력해 주세요.'); refs[miss[0]].current.focus(); return; }
-    placeOrder(t);
+    if ((S.form.ph || '').replace(/[^0-9]/g, '').length < 9) { setErr('연락처를 정확히 입력해 주세요.'); refs.ph.current.focus(); return; }
+    setBusy(true); setErr('');
+    try { await placeOrder(t); }
+    catch (x) { setErr(ORDER_ERR[x?.code] || '주문하지 못했어요. 잠시 뒤 다시 해 주세요.'); setBusy(false); }
   };
 
   return (
@@ -108,15 +121,17 @@ export function Checkout() {
         </div>
         <SumBox />
         <p className="meta" role="alert" style={{ color: 'var(--sale)' }}>{err}</p>
-        <p className="meta">아직 실제 결제는 연결되지 않은 시험용 화면이에요.</p>
+        <p className="meta">{backend?.kind === 'cloud'
+          ? '아직 실제 결제는 연결되지 않았어요. 주문만 접수되고 돈은 나가지 않아요. 입점 판매자 상품은 각 판매자가 보내 드려요.'
+          : '아직 실제 결제는 연결되지 않은 시험용 화면이에요.'}</p>
       </form>
-      <div className="buy"><button className="cta" form="of" type="submit">{won(t.tot)} 결제하기</button></div>
+      <div className="buy"><button className="cta" form="of" type="submit" disabled={busy}>{busy ? '주문하는 중…' : `${won(t.tot)} 주문하기`}</button></div>
     </>
   );
 }
 
 export function Done() {
-  const { S, go } = useApp();
+  const { S, go, nav } = useApp();
   const o = S.order;
   return (
     <div className="done">
@@ -124,7 +139,8 @@ export function Done() {
       <b style={{ fontSize: 21 }}>주문이 완료됐어요</b>
       <span className="meta">주문번호 {o.no}</span>
       <span className="meta">{won(o.tot)} · {o.n}개 상품</span>
-      <button className="cta" onClick={() => go('home')} style={{ marginTop: 14, width: '100%' }}>쇼핑 계속하기</button>
+      {o.saved && <button className="ghost" onClick={() => nav('orders')} style={{ marginTop: 14, width: '100%' }}>주문 내역 보기</button>}
+      <button className="cta" onClick={() => go('home')} style={{ marginTop: o.saved ? 4 : 14, width: '100%' }}>쇼핑 계속하기</button>
     </div>
   );
 }

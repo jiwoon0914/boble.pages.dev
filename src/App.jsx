@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppContext } from './AppContext.js';
-import { PRODUCTS, CAT_SHAPE, COLORS, KINDS } from './data.js';
+import { PRODUCTS, CAT_SHAPE, COLORS, KINDS, PAYS } from './data.js';
 import { connectBackend } from './backend.js';
 import { Header, TabBar, Toast } from './components/Chrome.jsx';
-import { Home, Category, Product, Look, Likes, My, Post } from './views/Shop.jsx';
+import { Home, Category, Product, Look, Likes, My, Post, ShopPage, Orders } from './views/Shop.jsx';
 import { Cart, Checkout, Done } from './views/Order.jsx';
 import Seller from './views/Seller.jsx';
 
-const VIEWS = { home: Home, cat: Category, product: Product, look: Look, likes: Likes, my: My, post: Post, cart: Cart, checkout: Checkout, done: Done, seller: Seller };
-const KEEP = ['view', 'pid', 'look', 'postId']; // 뒤로 가기 때 되돌릴 값
+const VIEWS = { home: Home, cat: Category, product: Product, look: Look, likes: Likes, my: My, post: Post, shop: ShopPage, orders: Orders, cart: Cart, checkout: Checkout, done: Done, seller: Seller };
+const KEEP = ['view', 'pid', 'look', 'postId', 'shopId']; // 뒤로 가기 때 되돌릴 값
 
 function loadSaved() {
   try {
@@ -22,14 +22,14 @@ function loadSaved() {
 
 const initial = () => ({
   view: 'home', tab: 0, cat: '전체', pid: 1, shot: 0, color: 0, size: 1, look: null,
-  pay: 0, order: null, form: {}, stab: 0, postId: null, ...loadSaved(),
+  pay: 0, order: null, form: {}, stab: 0, postId: null, shopId: '', ...loadSaved(),
 });
 
 function normProduct(x) {
   const colors = (Array.isArray(x.colors) ? x.colors : []).map(String).filter((c) => COLORS[c]);
   const price = +x.price || 0, orig = Math.max(+x.orig || 0, price);
   return {
-    id: 'd_' + x.id, dbid: x.id, cat: String(x.cat || '상의'), shape: CAT_SHAPE[x.cat] || 'top', name: String(x.name || '상품'),
+    id: 'd_' + x.id, dbid: x.id, sellerId: String(x.sellerId || ''), shop: String(x.shop || '보블'), cat: String(x.cat || '상의'), shape: CAT_SHAPE[x.cat] || 'top', name: String(x.name || '상품'),
     orig: orig || 1, price, colors: colors.length ? colors : ['블랙'], sizes: (Array.isArray(x.sizes) ? x.sizes : []).map(String).slice(0, 8),
     desc: String(x.desc || ''), img: String(x.img || ''), bg: '#ecebe7', badge: 'N', rv: 0, star: 0, isNew: true, createdAt: +x.createdAt || 0,
   };
@@ -134,11 +134,19 @@ export default function App() {
       });
     },
     updateCart: (fn) => set((s) => ({ cart: fn(s.cart) })),
-    placeOrder: (t) => {
-      const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
-      const no = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${Math.floor(Math.random() * 9000) + 1000}`;
+    // 주문: Cloudflare 사이트에서는 서버에 주문을 넣고, 그 밖에서는 시험용 주문번호만 만든다
+    placeOrder: async (t) => {
+      let no, tot = t.tot;
+      if (backend?.kind === 'cloud') {
+        const items = S.cart.filter((c) => c.on && byId(c.id)).map((c) => ({ pid: c.id, color: c.color, size: c.size, qty: c.qty }));
+        const o = await backend.order({ items, buyer: { name: S.form.nm, phone: S.form.ph, addr: S.form.ad }, pay: PAYS[S.pay] });
+        no = o.no; tot = o.total;
+      } else {
+        const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+        no = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${Math.floor(Math.random() * 9000) + 1000}`;
+      }
       set((s) => ({ cart: s.cart.filter((c) => !c.on), form: {} }));
-      go('done', { order: { no, tot: t.tot, n: t.n } });
+      go('done', { order: { no, tot, n: t.n, saved: backend?.kind === 'cloud' } });
     },
     resetData: () => { set({ likes: [], cart: [] }); toast('찜과 장바구니를 비웠어요'); },
   };

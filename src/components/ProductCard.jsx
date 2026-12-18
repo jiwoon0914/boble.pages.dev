@@ -22,7 +22,7 @@ export default function ProductCard({ p }) {
         <HeartButton p={p} />
       </div>
       <button className="pc" onClick={() => openProduct(p.id)}>
-        <span className="br">보블 스탠다드</span>
+        <span className="br">{p.sellerId ? p.shop : '보블 스탠다드'}</span>
         <span className="nm">{p.name}</span>
         <span className="pr"><em>{off(p)}</em>{won(p.price)}</span>
         <span className="meta">무료배송 · {p.rv ? '리뷰 ' + p.rv.toLocaleString() : '새 상품'}</span>

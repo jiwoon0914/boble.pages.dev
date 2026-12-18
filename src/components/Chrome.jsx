@@ -2,7 +2,7 @@ import { useApp } from '../AppContext.js';
 import { TABS } from '../data.js';
 import { Icon } from './Art.jsx';
 
-const TITLES = { seller: '판매자 센터', post: '보블 소식', cat: '카테고리', product: '상품 상세', cart: '장바구니', likes: '찜', my: '마이', look: '코디', checkout: '주문서', done: '주문 완료' };
+const TITLES = { seller: '판매자 센터', shop: '가게', orders: '주문 내역', post: '보블 소식', cat: '카테고리', product: '상품 상세', cart: '장바구니', likes: '찜', my: '마이', look: '코디', checkout: '주문서', done: '주문 완료' };
 
 export function Header() {
   const { S, go, back, setTab, cartCount } = useApp();
