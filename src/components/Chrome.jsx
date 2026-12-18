@@ -17,7 +17,7 @@ export function Header() {
     return (
       <header className="top">
         <div className="bar">
-          <span className="logo"><img src="./logo.svg" alt="" width="38" height="30" />보블</span>
+          <span className="logo" aria-label="보블"><img src="./logo.svg" alt="" width="38" height="30" /><span className="word">Boble</span></span>
           <div style={{ display: 'flex' }}>
             <button className="ic" onClick={() => go('cat')} aria-label="검색"><Icon name="search" /></button>
             {cartBtn}

@@ -11,6 +11,7 @@ a{color:inherit;text-decoration:none}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .bar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 6px 0 16px}
 .logo{font-size:26px;font-weight:900;letter-spacing:-1.5px;display:flex;align-items:center;gap:7px}.logo img{display:block;width:38px;height:30px}
+.logo .word{font-family:'Cherry Bomb One','Noto Sans KR',sans-serif;font-weight:400;font-size:29px;letter-spacing:.5px;line-height:1;color:#fff;-webkit-text-stroke:4px #35AEEE;paint-order:stroke fill;filter:drop-shadow(0 2px 0 #a9dcf7) drop-shadow(0 3px 5px rgba(20,120,200,.3));padding:2px 2px 4px}
 .ic{width:44px;height:44px;display:grid;place-items:center;position:relative;border-radius:10px}
 .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
 .badge{position:absolute;top:5px;right:4px;background:var(--sale);color:#fff;font-size:11px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
