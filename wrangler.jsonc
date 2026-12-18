@@ -1,0 +1,14 @@
+{
+  // Cloudflare Workers 설정. 이름은 Cloudflare에 만든 Worker 이름(boble)과 같아야 한다.
+  "name": "boble",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "build": { "command": "npm run build", "watch_dir": "src" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // 판매자 상품·글·사진 저장소. id를 비워 두면 첫 배포 때 Cloudflare가 자동으로 만든다.
+  "kv_namespaces": [{ "binding": "BOBLE" }]
+}

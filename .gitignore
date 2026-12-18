@@ -12,3 +12,5 @@ android/app/src/main/assets/public
 ios/App/App/public
 ios/App/build
 ios/DerivedData
+.dev.vars
+.wrangler
