@@ -124,7 +124,7 @@ function ApplyForm({ onDone }) {
         <span>보블 관리자가 확인한 뒤 판매를 시작할 수 있고, 팔린 금액에서 정해진 수수료를 뺀 금액을 정산받는 데 동의해요. 상품 정보와 배송·교환·환불의 책임은 판매자에게 있어요.</span>
       </label>
       <Err>{err}</Err>
-      <button className="cta" type="submit" disabled={busy}>{busy ? '보내는 중…' : '입점 신청하기'}</button>
+      <button className="cta" type="submit" disabled={busy}>{busy ? '보내는 중…' : '판매자 가입 신청하기'}</button>
     </form>
   );
 }
@@ -155,7 +155,7 @@ function AdminLoginForm({ onIn }) {
 }
 
 function Gate({ onIn }) {
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(0); // 0: 판매자 가입(입점 신청) · 1: 로그인
   const [applied, setApplied] = useState('');
   const [admin, setAdmin] = useState(false);
   if (admin) {
@@ -171,12 +171,22 @@ function Gate({ onIn }) {
     <>
       <div style={{ padding: '22px 16px 6px' }}>
         <b style={{ fontSize: 20 }}>보블에서 판매해 보세요</b>
-        <p className="meta" style={{ margin: '6px 0 0', fontSize: 14 }}>입점 신청을 하면 보블이 확인한 뒤 판매를 열어 드려요. 상품을 올리고, 주문을 받고, 정산 내역까지 여기서 볼 수 있어요.</p>
+        <p className="meta" style={{ margin: '6px 0 0', fontSize: 14 }}>판매자로 가입하면 보블이 확인한 뒤 판매를 열어 드려요. 상품을 올리고, 주문을 받고, 정산 내역까지 여기서 볼 수 있어요. 이미 가입했다면 "로그인"을 눌러요.</p>
       </div>
-      <Tabs list={['로그인', '입점 신청']} value={tab} onChange={setTab} />
+      <Tabs list={['판매자 가입하기', '로그인']} value={tab} onChange={setTab} />
       <Pad>
-        {applied && tab === 0 && <p className="note">입점 신청을 받았어요. 승인되면 아이디 <b>{applied}</b>로 로그인해서 판매를 시작할 수 있어요.</p>}
-        {tab === 0 ? <SellerLoginForm onIn={onIn} /> : <ApplyForm onDone={(id) => { setApplied(id); setTab(0); }} />}
+        {applied && tab === 1 && <p className="note">가입 신청을 받았어요. 보블이 승인하면 아이디 <b>{applied}</b>로 로그인해서 판매를 시작할 수 있어요.</p>}
+        {tab === 1 ? (
+          <>
+            <SellerLoginForm onIn={onIn} />
+            {!applied && <p className="meta" style={{ fontSize: 14, marginTop: 14 }}>아직 판매자 계정이 없나요? <button className="meta" style={{ fontSize: 14, minHeight: 44, textDecoration: 'underline', color: 'var(--ink)', fontWeight: 700 }} onClick={() => setTab(0)}>판매자 가입하기</button></p>}
+          </>
+        ) : (
+          <>
+            <p className="note">물건을 사기만 할 거라면 가입하지 않아도 돼요. 이 화면은 보블에 옷을 팔고 싶은 판매자용이에요.</p>
+            <ApplyForm onDone={(id) => { setApplied(id); setTab(1); }} />
+          </>
+        )}
         <button className="meta" style={{ minHeight: 44, textDecoration: 'underline', marginTop: 14 }} onClick={() => setAdmin(true)}>보블 관리자로 들어가기</button>
       </Pad>
     </>

@@ -232,11 +232,11 @@ export function My() {
     <>
       <div className="me">
         <i><Icon name="me" /></i>
-        <div><b style={{ fontSize: 18 }}>보블 회원님</b><div className="meta">로그인하면 쿠폰과 적립금을 받을 수 있어요</div></div>
+        <div><b style={{ fontSize: 18 }}>보블 손님</b><div className="meta">회원가입 없이 바로 주문할 수 있어요</div></div>
       </div>
       {backend?.canSell && (
         <button className="cta" onClick={() => go('seller')} style={{ margin: '0 16px 16px', width: 'calc(100% - 32px)' }}>
-          {backend.kind === 'cloud' ? '판매자 센터 · 입점 신청' : '판매자 센터 · 상품과 글 올리기'}
+          {backend.kind === 'cloud' ? '판매자 가입 · 판매자 센터' : '판매자 센터 · 상품과 글 올리기'}
         </button>
       )}
       <div className="menu">
