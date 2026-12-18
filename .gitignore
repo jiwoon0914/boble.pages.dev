@@ -1,0 +1,14 @@
+node_modules
+dist
+*.apk
+*.zip
+.DS_Store
+android/.gradle
+android/local.properties
+android/app/build
+android/build
+android/capacitor-cordova-android-plugins
+android/app/src/main/assets/public
+ios/App/App/public
+ios/App/build
+ios/DerivedData
