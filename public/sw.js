@@ -1,5 +1,5 @@
 // 간단한 오프라인 캐시: 한 번 연 화면은 인터넷이 없어도 열린다.
-const CACHE = 'boble-v2';
+const CACHE = 'boble-v3';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
