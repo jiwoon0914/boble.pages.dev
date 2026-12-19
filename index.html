@@ -23,8 +23,35 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Cherry+Bomb+One&display=swap" rel="stylesheet" />
     <title>보블</title>
     <meta name="claude:search" content="보블은 React로 만든 남성 의류 쇼핑몰 앱입니다. 추천·랭킹·신상·세일 탭과 카테고리로 옷을 둘러보고, 찜하고, 색상과 사이즈를 골라 장바구니에 담아 주문까지 해 볼 수 있습니다. 판매자 센터에서 상품과 소식을 올릴 수 있는 흑백 모바일 패션 커머스 앱입니다." />
+    <style>
+      /* 앱을 켤 때: 캐릭터와 Boble 글자가 왼쪽에서 통통 튀어나온다 */
+      #splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:14px;background:light-dark(#fff,#111);color-scheme:light dark;transition:opacity .35s ease}
+      #splash.out{opacity:0;pointer-events:none}
+      #splash img,#splash b{opacity:0;transform:translateX(-70vw) scale(.6)}
+      #splash img{width:92px;height:72px;display:block}
+      #splash b{font-family:'Cherry Bomb One','Noto Sans KR',sans-serif;font-weight:400;font-size:58px;letter-spacing:1px;line-height:1;color:#fff;-webkit-text-stroke:7px #35AEEE;paint-order:stroke fill;filter:drop-shadow(0 4px 0 #a9dcf7) drop-shadow(0 6px 9px rgba(20,120,200,.3));padding:4px 4px 8px}
+      #splash.go img{animation:pop .75s cubic-bezier(.2,.9,.3,1.25) forwards}
+      #splash.go b{animation:pop .75s cubic-bezier(.2,.9,.3,1.25) .22s forwards}
+      @keyframes pop{0%{opacity:0;transform:translateX(-70vw) scale(.6)}55%{opacity:1;transform:translateX(14px) scale(1.08,.94)}75%{transform:translateX(-5px) scale(.97,1.03)}100%{opacity:1;transform:none}}
+      @media (prefers-reduced-motion:reduce){#splash img,#splash b{transform:none}#splash.go img,#splash.go b{animation:fade .3s forwards}@keyframes fade{to{opacity:1}}}
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true"><img src="./logo.svg" alt="" /><b>Boble</b></div>
+    <script>
+      (function () {
+        var el = document.getElementById('splash');
+        var start = function () {
+          if (el.classList.contains('go')) return;
+          el.classList.add('go');
+          setTimeout(function () { el.classList.add('out'); }, 1650);
+          setTimeout(function () { el.remove(); }, 2050);
+        };
+        // 글씨체가 준비되면 시작 (늦어도 0.7초 뒤에는 시작)
+        if (document.fonts && document.fonts.load) document.fonts.load('58px "Cherry Bomb One"').then(start, start);
+        setTimeout(start, 700);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
